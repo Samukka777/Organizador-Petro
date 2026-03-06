@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AprovaTrack Pro - Petrobras</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Animação Circular SVG */
+        .circular-chart { display: block; margin: 0 auto; max-width: 80%; max-height: 250px; }
+        .circle-bg { fill: none; stroke: #e2e8f0; stroke-width: 3.8; }
+        .circle { fill: none; stroke-width: 2.8; stroke-linecap: round; transition: stroke-dasharray 1s ease-out; }
+        .percentage { fill: #1e293b; font-family: sans-serif; font-size: 0.5em; text-anchor: middle; font-weight: bold; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- DADOS INICIAIS (COM EDITAL ATUALIZADO) ---
+        const INITIAL_DATA = [
+          {
+            id: 'portugues', subject: 'Língua Portuguesa',
+            topics: [
+              { id: 'p1', title: 'Compreensão e interpretação de textos', theory: false, revision: false, questoes: '' },
+              { id: 'p2', title: 'Tipologia textual e Gêneros textuais', theory: false, revision: false, questoes: '' },
+              { id: 'p3', title: 'Ortografia oficial e Acentuação gráfica', theory: false, revision: false, questoes: '' },
+              { id: 'p4', title: 'Classes de palavras (Emprego e sentido)', theory: false, revision: false, questoes: '' },
+              { id: 'p5', title: 'Sintaxe da oração e do período', theory: false, revision: false, questoes: '' },
+              { id: 'p6', title: 'Concordância nominal e verbal', theory: false, revision: false, questoes: '' },
+              { id: 'p7', title: 'Regência nominal e verbal (Crase)', theory: false, revision: false, questoes: '' },
+              { id: 'p8', title: 'Sinais de pontuação', theory: false, revision: false, questoes: '' },
+              { id: 'p9', title: 'Significação das palavras (Sinônimos, antônimos)', theory: false, revision: false, questoes: '' },
+            ]
+          },
+          {
+            id: 'matematica', subject: 'Matemática',
+            topics: [
+              { id: 'm1', title: 'Teoria dos Conjuntos e Conjuntos Numéricos', theory: false, revision: false, questoes: '' },
+              { id: 'm2', title: 'Funções (1º grau, 2º grau, exponencial, logarítmica)', theory: false, revision: false, questoes: '' },
+              { id: 'm3', title: 'Progressões (PA e PG)', theory: false, revision: false, questoes: '' },
+              { id: 'm4', title: 'Matemática Financeira (Juros, Porcentagem)', theory: false, revision: false, questoes: '' },
+              { id: 'm5', title: 'Trigonometria', theory: false, revision: false, questoes: '' },
+              { id: 'm6', title: 'Matrizes, Determinantes e Sistemas Lineares', theory: false, revision: false, questoes: '' },
+              { id: 'm7', title: 'Análise Combinatória e Probabilidade', theory: false, revision: false, questoes: '' },
+              { id: 'm8', title: 'Geometria Plana e Espacial', theory: false, revision: false, questoes: '' },
+              { id: 'm9', title: 'Geometria Analítica', theory: false, revision: false, questoes: '' },
+            ]
+          },
+          {
+            id: 'especificos_eletrica', subject: 'Conhecimentos Específicos (Manutenção - Elétrica)',
+            topics: [
+              { id: 'e1', title: 'Circuitos Elétricos de Corrente Contínua (CC)', theory: false, revision: false, questoes: '' },
+              { id: 'e2', title: 'Circuitos Elétricos de Corrente Alternada (CA)', theory: false, revision: false, questoes: '' },
+              { id: 'e18', title: 'Sistemas Trifásicos', theory: false, revision: false, questoes: '' },
+              { id: 'e3', title: 'Eletromagnetismo', theory: false, revision: false, questoes: '' },
+              { id: 'e4', title: 'Instrumentação e Medidas Elétricas', theory: false, revision: false, questoes: '' },
+              { id: 'e5', title: 'Instalações Elétricas de Baixa e Média Tensão', theory: false, revision: false, questoes: '' },
+              { id: 'e6', title: 'Equipamentos Elétricos e Componentes', theory: false, revision: false, questoes: '' },
+              { id: 'e7', title: 'Transformadores (Monofásicos e Trifásicos)', theory: false, revision: false, questoes: '' },
+              { id: 'e8', title: 'Máquinas Síncronas e Geradores', theory: false, revision: false, questoes: '' },
+              { id: 'e9', title: 'Motores de Indução e Assíncronos', theory: false, revision: false, questoes: '' },
+              { id: 'e10', title: 'Acionamentos e Comandos Elétricos', theory: false, revision: false, questoes: '' },
+              { id: 'e19', title: 'Controladores Lógicos Programáveis (CLP) e Automação', theory: false, revision: false, questoes: '' },
+              { id: 'e11', title: 'Eletrônica Analógica', theory: false, revision: false, questoes: '' },
+              { id: 'e12', title: 'Eletrônica Digital e Microprocessadores', theory: false, revision: false, questoes: '' },
+              { id: 'e13', title: 'Eletrônica de Potência', theory: false, revision: false, questoes: '' },
+              { id: 'e20', title: 'Sistemas Ininterruptos de Potência (No-breaks) e Baterias', theory: false, revision: false, questoes: '' },
+              { id: 'e21', title: 'Iluminação e Luminotécnica', theory: false, revision: false, questoes: '' },
+              { id: 'e14', title: 'Sistemas de Proteção de Sistemas Elétricos', theory: false, revision: false, questoes: '' },
+              { id: 'e15', title: 'Aterramento e Proteção contra Descargas Atmosféricas', theory: false, revision: false, questoes: '' },
+              { id: 'e22', title: 'Leitura e Interpretação de Diagramas Elétricos', theory: false, revision: false, questoes: '' },
+              { id: 'e16', title: 'Manutenção Elétrica (Preditiva, Preventiva, Corretiva)', theory: false, revision: false, questoes: '' },
+              { id: 'e17', title: 'Segurança em Eletricidade (NR-10)', theory: false, revision: false, questoes: '' },
+            ]
+          }
+        ];
+
+        const DAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+
+        // --- ÍCONES SVG ---
+        const Icons = {
+            BookOpen: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>,
+            Calendar: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>,
+            List: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>,
+            PieChart: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>,
+            Clock: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>,
+            Play: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>,
+            Pause: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>,
+            Rotate: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><polyline points="3 3 3 8 8 8"></polyline></svg>,
+            Download: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>,
+            Upload: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>,
+            Maximize: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>,
+            Shrink: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path></svg>,
+            Minus: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>,
+            ChevronLeft: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>,
+            ChevronRight: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        };
+
+        // --- COMPONENTE POMODORO ---
+        function PomodoroTimer() {
+            const [mode, setMode] = useState('pomodoro'); // pomodoro, short, long
+            const [timeLeft, setTimeLeft] = useState(25 * 60);
+            const [isActive, setIsActive] = useState(false);
+            
+            // Estados de Janela
+            const [isMinimized, setIsMinimized] = useState(false);
+            const [isMaximized, setIsMaximized] = useState(false);
+            
+            // Estados de Arrastar
+            const [offset, setOffset] = useState({ x: 0, y: 0 });
+            const [isDragging, setIsDragging] = useState(false);
+            const dragRef = useRef({ startX: 0, startY: 0 });
+
+            const times = { pomodoro: 25 * 60, short: 5 * 60, long: 15 * 60 };
+
+            // Lógica do Timer
+            useEffect(() => {
+                let interval = null;
+                if (isActive && timeLeft > 0) {
+                    interval = setInterval(() => {
+                        setTimeLeft(timeLeft => timeLeft - 1);
+                    }, 1000);
+                } else if (isActive && timeLeft === 0) {
+                    setIsActive(false);
+                    const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+                    audio.play().catch(e => console.log("Áudio bloqueado pelo navegador"));
+                    alert(`Tempo de ${mode === 'pomodoro' ? 'Foco' : 'Pausa'} concluído!`);
+                }
+                return () => clearInterval(interval);
+            }, [isActive, timeLeft, mode]);
+
+            // Lógica de Arrastar Janela
+            useEffect(() => {
+                const handleMouseMove = (e) => {
+                    if (!isDragging) return;
+                    setOffset({
+                        x: e.clientX - dragRef.current.startX,
+                        y: e.clientY - dragRef.current.startY
+                    });
+                };
+
+                const handleMouseUp = () => setIsDragging(false);
+
+                if (isDragging) {
+                    document.addEventListener('mousemove', handleMouseMove);
+                    document.addEventListener('mouseup', handleMouseUp);
+                }
+
+                return () => {
+                    document.removeEventListener('mousemove', handleMouseMove);
+                    document.removeEventListener('mouseup', handleMouseUp);
+                };
+            }, [isDragging]);
+
+            const handleMouseDown = (e) => {
+                if (isMaximized) return; // Não arrasta se estiver maximizado
+                setIsDragging(true);
+                dragRef.current.startX = e.clientX - offset.x;
+                dragRef.current.startY = e.clientY - offset.y;
+            };
+
+            const toggleTimer = () => setIsActive(!isActive);
+            const resetTimer = () => { setIsActive(false); setTimeLeft(times[mode]); };
+            const changeMode = (newMode) => { setMode(newMode); setIsActive(false); setTimeLeft(times[newMode]); };
+
+            const formatTime = (seconds) => {
+                const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const s = (seconds % 60).toString().padStart(2, '0');
+                return `${m}:${s}`;
+            };
+
+            // RENDERIZAÇÃO: Minimizada
+            if (isMinimized) {
+                return (
+                    <div 
+                        className="fixed bottom-4 right-4 bg-indigo-600 text-white rounded-full p-4 shadow-xl cursor-pointer hover:bg-indigo-700 transition z-50" 
+                        onClick={() => { setIsMinimized(false); setOffset({x: 0, y: 0}); }}
+                        title="Restaurar Pomodoro"
+                    >
+                        <div className="flex items-center gap-2 font-bold">
+                            <Icons.Clock />
+                            <span>{formatTime(timeLeft)}</span>
+                        </div>
+                    </div>
+                );
+            }
+
+            // RENDERIZAÇÃO: Normal / Maximizada
+            const containerClasses = isMaximized 
+                ? "fixed inset-4 md:inset-10 bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden z-[60] flex flex-col"
+                : "fixed bottom-4 right-4 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50";
+
+            // Se for maximizado, ignora o deslocamento de arraste
+            const dragStyle = isMaximized 
+                ? {} 
+                : { 
+                    transform: `translate(${offset.x}px, ${offset.y}px)`, 
+                    transition: isDragging ? 'none' : 'transform 0.1s' 
+                  };
+
+            return (
+                <div className={containerClasses} style={dragStyle}>
+                    {/* Cabeçalho do Pomodoro (Área de arraste) */}
+                    <div 
+                        className={`bg-indigo-600 text-white p-3 flex justify-between items-center ${isMaximized ? '' : 'cursor-grab active:cursor-grabbing select-none'}`}
+                        onMouseDown={handleMouseDown}
+                    >
+                        <div className="flex items-center gap-2 font-bold pointer-events-none">
+                            <Icons.Clock /> Pomodoro
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <button 
+                                onMouseDown={(e) => e.stopPropagation()} 
+                                onClick={() => setIsMaximized(!isMaximized)} 
+                                className="hover:bg-indigo-500 p-1 rounded transition"
+                                title={isMaximized ? "Restaurar" : "Maximizar"}
+                            >
+                                {isMaximized ? <Icons.Shrink /> : <Icons.Maximize />}
+                            </button>
+                            <button 
+                                onMouseDown={(e) => e.stopPropagation()} 
+                                onClick={() => setIsMinimized(true)} 
+                                className="hover:bg-indigo-500 p-1 rounded transition"
+                                title="Minimizar"
+                            >
+                                <Icons.Minus />
+                            </button>
+                        </div>
+                    </div>
+                    
+                    {/* Corpo do Pomodoro */}
+                    <div className={`p-4 flex-1 flex flex-col ${isMaximized ? 'justify-center items-center' : ''}`}>
+                        <div className={`flex bg-slate-100 p-1 rounded-lg mb-4 w-full ${isMaximized ? 'max-w-xl mx-auto mb-10 p-2 rounded-xl' : ''}`}>
+                            <button onClick={() => changeMode('pomodoro')} className={`flex-1 text-xs ${isMaximized ? 'text-lg py-3' : 'py-1'} rounded-md font-medium transition ${mode === 'pomodoro' ? 'bg-white shadow text-indigo-600' : 'text-slate-500'}`}>Foco</button>
+                            <button onClick={() => changeMode('short')} className={`flex-1 text-xs ${isMaximized ? 'text-lg py-3' : 'py-1'} rounded-md font-medium transition ${mode === 'short' ? 'bg-white shadow text-indigo-600' : 'text-slate-500'}`}>Pausa Curta</button>
+                            <button onClick={() => changeMode('long')} className={`flex-1 text-xs ${isMaximized ? 'text-lg py-3' : 'py-1'} rounded-md font-medium transition ${mode === 'long' ? 'bg-white shadow text-indigo-600' : 'text-slate-500'}`}>Pausa Longa</button>
+                        </div>
+
+                        <div className={`text-center mb-6 w-full ${isMaximized ? 'mb-16' : ''}`}>
+                            <div className={`${isMaximized ? 'text-[12rem] md:text-[18rem]' : 'text-6xl'} font-black text-slate-800 tracking-tight leading-none transition-all`}>
+                                {formatTime(timeLeft)}
+                            </div>
+                        </div>
+
+                        <div className="flex justify-center gap-4">
+                            <button onClick={toggleTimer} className={`flex items-center justify-center rounded-full text-white shadow-lg transition ${isActive ? 'bg-amber-500 hover:bg-amber-600' : 'bg-indigo-600 hover:bg-indigo-700'} ${isMaximized ? 'w-28 h-28' : 'w-14 h-14'}`}>
+                                {isActive ? (
+                                    <svg xmlns="http://www.w3.org/2000/svg" width={isMaximized ? "48" : "24"} height={isMaximized ? "48" : "24"} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+                                ) : (
+                                    <svg xmlns="http://www.w3.org/2000/svg" width={isMaximized ? "48" : "24"} height={isMaximized ? "48" : "24"} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                                )}
+                            </button>
+                            <button onClick={resetTimer} className={`flex items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition shadow-sm ${isMaximized ? 'w-28 h-28' : 'w-14 h-14'}`}>
+                                <svg xmlns="http://www.w3.org/2000/svg" width={isMaximized ? "48" : "20"} height={isMaximized ? "48" : "20"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><polyline points="3 3 3 8 8 8"></polyline></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // --- COMPONENTE GRÁFICO CIRCULAR ---
+        function CircularProgress({ percentage, color, title, subtitle }) {
+            return (
+                <div className="flex flex-col items-center">
+                    <svg viewBox="0 0 36 36" className="circular-chart">
+                        <path className="circle-bg"
+                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                        />
+                        <path className="circle" stroke={color} strokeDasharray={`${percentage}, 100`}
+                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                        />
+                        <text x="18" y="20.35" className="percentage">{percentage}%</text>
+                    </svg>
+                    <h3 className="font-bold text-slate-800 mt-2">{title}</h3>
+                    <p className="text-sm text-slate-500">{subtitle}</p>
+                </div>
+            );
+        }
+
+        // --- APLICATIVO PRINCIPAL ---
+        function App() {
+            // --- ESTADOS ---
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [editalData, setEditalData] = useState(() => {
+                const saved = localStorage.getItem('aprovaTrack_edital');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    return INITIAL_DATA.map(initSubj => {
+                        const savedSubj = parsed.find(s => s.id === initSubj.id);
+                        if (!savedSubj) return initSubj;
+                        
+                        const mergedTopics = initSubj.topics.map(initTop => {
+                            const savedTop = savedSubj.topics.find(t => t.id === initTop.id || t.title === initTop.title);
+                            return savedTop ? { ...initTop, ...savedTop } : initTop;
+                        });
+                        return { ...initSubj, topics: mergedTopics };
+                    });
+                }
+                return INITIAL_DATA;
+            });
+            const [schedule, setSchedule] = useState(() => {
+                const saved = localStorage.getItem('aprovaTrack_schedule');
+                return saved ? JSON.parse(saved) : {};
+            });
+            const [currentDate, setCurrentDate] = useState(new Date());
+            const [selectedDate, setSelectedDate] = useState(() => {
+                const today = new Date();
+                return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            });
+            const [expandedSubject, setExpandedSubject] = useState('portugues');
+            const fileInputRef = useRef(null);
+
+            // --- EFEITOS (SALVAR NO LOCALSTORAGE) ---
+            useEffect(() => {
+                localStorage.setItem('aprovaTrack_edital', JSON.stringify(editalData));
+            }, [editalData]);
+
+            useEffect(() => {
+                localStorage.setItem('aprovaTrack_schedule', JSON.stringify(schedule));
+            }, [schedule]);
+
+            // --- FUNÇÕES DE ATUALIZAÇÃO ---
+            const toggleTopic = (subjectId, topicId, field) => {
+                setEditalData(prev => prev.map(subj => {
+                    if (subj.id !== subjectId) return subj;
+                    return {
+                        ...subj,
+                        topics: subj.topics.map(topic => {
+                            if (topic.id !== topicId) return topic;
+                            return { ...topic, [field]: !topic[field] };
+                        })
+                    };
+                }));
+            };
+
+            const updateQuestoes = (subjectId, topicId, value) => {
+                setEditalData(prev => prev.map(subj => {
+                    if (subj.id !== subjectId) return subj;
+                    return {
+                        ...subj,
+                        topics: subj.topics.map(topic => {
+                            if (topic.id !== topicId) return topic;
+                            return { ...topic, questoes: value };
+                        })
+                    };
+                }));
+            };
+
+            // --- EXPORTAR/IMPORTAR CSV ---
+            const exportCSV = () => {
+                let csv = 'Matéria,Tópico,Teoria Concluída,Revisão Concluída,Quantidade de Questões\n';
+                editalData.forEach(subj => {
+                    subj.topics.forEach(topic => {
+                        csv += `"${subj.subject}","${topic.title}",${topic.theory ? 'Sim' : 'Não'},${topic.revision ? 'Sim' : 'Não'},${topic.questoes || 0}\n`;
+                    });
+                });
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = `AprovaTrack_Backup_${new Date().toISOString().split('T')[0]}.csv`;
+                link.click();
+            };
+
+            const handleImportCSV = (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const text = e.target.result;
+                    const rows = text.split('\n').slice(1);
+                    
+                    let newData = [...editalData];
+                    
+                    rows.forEach(row => {
+                        const cols = row.match(/(?:\"([^\"]*)\"|([^,]+))/g);
+                        if(cols && cols.length >= 5) {
+                            const subjTitle = cols[0].replace(/"/g, '');
+                            const topicTitle = cols[1].replace(/"/g, '');
+                            const theory = cols[2].trim().toLowerCase() === 'sim';
+                            const revision = cols[3].trim().toLowerCase() === 'sim';
+                            const quest = cols[4].trim();
+
+                            newData = newData.map(s => {
+                                if(s.subject === subjTitle) {
+                                    return {
+                                        ...s,
+                                        topics: s.topics.map(t => {
+                                            if(t.title === topicTitle) {
+                                                return { ...t, theory, revision, questoes: quest === '0' ? '' : quest };
+                                            }
+                                            return t;
+                                        })
+                                    }
+                                }
+                                return s;
+                            });
+                        }
+                    });
+                    setEditalData(newData);
+                    alert("Dados importados com sucesso!");
+                };
+                reader.readAsText(file);
+            };
+
+            // --- CÁLCULO DE ESTATÍSTICAS ---
+            let totalTopics = 0; let theoryDone = 0; let revisionDone = 0; let totalQuestions = 0;
+            const subjectStats = [];
+
+            editalData.forEach(subj => {
+                let sTotal = 0; let sTheory = 0; let sRev = 0;
+                subj.topics.forEach(t => {
+                    totalTopics++; sTotal++;
+                    if (t.theory) { theoryDone++; sTheory++; }
+                    if (t.revision) { revisionDone++; sRev++; }
+                    totalQuestions += parseInt(t.questoes) || 0;
+                });
+                subjectStats.push({
+                    name: subj.subject,
+                    theoryPerc: Math.round((sTheory / sTotal) * 100) || 0,
+                    revPerc: Math.round((sRev / sTotal) * 100) || 0
+                });
+            });
+
+            const overallTheoryPerc = Math.round((theoryDone / totalTopics) * 100) || 0;
+            const overallRevPerc = Math.round((revisionDone / totalTopics) * 100) || 0;
+
+            return (
+                <div className="max-w-6xl mx-auto p-4 md:p-6 pb-24">
+                    {/* CABEÇALHO */}
+                    <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <div>
+                            <h1 className="text-3xl font-black text-indigo-700 tracking-tight">AprovaTrack Pro</h1>
+                            <p className="text-slate-500 font-medium mt-1">Sua rota para a aprovação na Petrobras</p>
+                        </div>
+                        <div className="flex gap-2">
+                            <button onClick={exportCSV} className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg font-semibold transition text-sm">
+                                <Icons.Download /> Exportar Backup
+                            </button>
+                            <button onClick={() => fileInputRef.current.click()} className="flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-4 py-2 rounded-lg font-semibold transition text-sm">
+                                <Icons.Upload /> Importar
+                            </button>
+                            <input type="file" accept=".csv" ref={fileInputRef} onChange={handleImportCSV} className="hidden" />
+                        </div>
+                    </div>
+
+                    {/* NAVEGAÇÃO / ABAS */}
+                    <div className="flex gap-2 mb-6 overflow-x-auto hide-scroll pb-2">
+                        <button onClick={() => setActiveTab('dashboard')} className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold whitespace-nowrap transition-all ${activeTab === 'dashboard' ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'}`}>
+                            <Icons.PieChart /> Dashboard
+                        </button>
+                        <button onClick={() => setActiveTab('edital')} className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold whitespace-nowrap transition-all ${activeTab === 'edital' ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'}`}>
+                            <Icons.BookOpen /> Edital e Questões
+                        </button>
+                        <button onClick={() => setActiveTab('semanal')} className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold whitespace-nowrap transition-all ${activeTab === 'semanal' ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'}`}>
+                            <Icons.List /> Planejamento Semanal
+                        </button>
+                        <button onClick={() => setActiveTab('calendario')} className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold whitespace-nowrap transition-all ${activeTab === 'calendario' ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'}`}>
+                            <Icons.Calendar /> Calendário
+                        </button>
+                    </div>
+
+                    {/* CONTEÚDO DAS ABAS */}
+                    
+                    {/* ABA: DASHBOARD */}
+                    {activeTab === 'dashboard' && (
+                        <div className="space-y-6">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                {/* Visão Geral - Teoria */}
+                                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center justify-center">
+                                    <CircularProgress percentage={overallTheoryPerc} color="#4f46e5" title="Teoria Concluída" subtitle={`${theoryDone} de ${totalTopics} tópicos`} />
+                                </div>
+                                
+                                {/* Visão Geral - Revisão */}
+                                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center justify-center">
+                                    <CircularProgress percentage={overallRevPerc} color="#10b981" title="Revisões Realizadas" subtitle={`${revisionDone} de ${totalTopics} tópicos`} />
+                                </div>
+
+                                {/* Visão Geral - Questões */}
+                                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center justify-center">
+                                    <div className="w-32 h-32 rounded-full border-8 border-amber-100 flex items-center justify-center mb-4">
+                                        <span className="text-3xl font-black text-amber-500">{totalQuestions}</span>
+                                    </div>
+                                    <h3 className="font-bold text-slate-800 mt-2">Questões Resolvidas</h3>
+                                    <p className="text-sm text-slate-500">Mantenha o ritmo!</p>
+                                </div>
+                            </div>
+
+                            {/* Progresso por Matéria */}
+                            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                                <h2 className="text-xl font-bold text-slate-800 mb-6">Progresso por Matéria</h2>
+                                <div className="space-y-6">
+                                    {subjectStats.map((stat, idx) => (
+                                        <div key={idx}>
+                                            <div className="flex justify-between mb-1">
+                                                <span className="font-semibold text-slate-700">{stat.name}</span>
+                                            </div>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                <div>
+                                                    <div className="flex justify-between text-xs text-slate-500 mb-1"><span>Teoria</span><span>{stat.theoryPerc}%</span></div>
+                                                    <div className="w-full bg-slate-100 rounded-full h-2.5">
+                                                        <div className="bg-indigo-600 h-2.5 rounded-full transition-all duration-1000" style={{ width: `${stat.theoryPerc}%` }}></div>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div className="flex justify-between text-xs text-slate-500 mb-1"><span>Revisão</span><span>{stat.revPerc}%</span></div>
+                                                    <div className="w-full bg-slate-100 rounded-full h-2.5">
+                                                        <div className="bg-emerald-500 h-2.5 rounded-full transition-all duration-1000" style={{ width: `${stat.revPerc}%` }}></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ABA: EDITAL */}
+                    {activeTab === 'edital' && (
+                        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                            {editalData.map((subject) => {
+                                const sTopics = subject.topics.length;
+                                const sTheoryDone = subject.topics.filter(t => t.theory).length;
+                                const sTheoryPerc = Math.round((sTheoryDone / sTopics) * 100);
+
+                                return (
+                                    <div key={subject.id} className="border-b border-slate-100 last:border-0">
+                                        <button 
+                                            onClick={() => setExpandedSubject(expandedSubject === subject.id ? null : subject.id)}
+                                            className="w-full px-6 py-4 flex items-center justify-between bg-white hover:bg-slate-50 transition"
+                                        >
+                                            <div className="flex flex-col items-start">
+                                                <span className="font-bold text-lg text-slate-800">{subject.subject}</span>
+                                                <span className="text-xs font-semibold text-indigo-600 mt-1">{sTheoryPerc}% concluído</span>
+                                            </div>
+                                            <div className={`transform transition-transform ${expandedSubject === subject.id ? 'rotate-180' : ''}`}>
+                                                ▼
+                                            </div>
+                                        </button>
+
+                                        {expandedSubject === subject.id && (
+                                            <div className="bg-slate-50 px-6 py-4">
+                                                {/* Cabeçalho da Tabela */}
+                                                <div className="grid grid-cols-12 gap-4 mb-3 font-semibold text-xs text-slate-500 uppercase tracking-wider px-2">
+                                                    <div className="col-span-6">Tópico</div>
+                                                    <div className="col-span-2 text-center">Teoria</div>
+                                                    <div className="col-span-2 text-center">Revisão</div>
+                                                    <div className="col-span-2 text-center">Questões</div>
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    {subject.topics.map(topic => (
+                                                        <div key={topic.id} className="grid grid-cols-12 gap-4 items-center bg-white p-3 rounded-xl border border-slate-200 shadow-sm hover:border-indigo-200 transition">
+                                                            <div className="col-span-12 md:col-span-6 font-medium text-slate-700 text-sm">{topic.title}</div>
+                                                            
+                                                            <div className="col-span-4 md:col-span-2 flex justify-center">
+                                                                <label className="flex items-center cursor-pointer">
+                                                                    <input type="checkbox" checked={topic.theory} onChange={() => toggleTopic(subject.id, topic.id, 'theory')} className="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                                                                    <span className="ml-2 text-sm md:hidden">Teoria</span>
+                                                                </label>
+                                                            </div>
+
+                                                            <div className="col-span-4 md:col-span-2 flex justify-center">
+                                                                <label className="flex items-center cursor-pointer">
+                                                                    <input type="checkbox" checked={topic.revision} onChange={() => toggleTopic(subject.id, topic.id, 'revision')} className="w-5 h-5 rounded border-slate-300 text-emerald-500 focus:ring-emerald-500 cursor-pointer" />
+                                                                    <span className="ml-2 text-sm md:hidden">Revisão</span>
+                                                                </label>
+                                                            </div>
+
+                                                            <div className="col-span-4 md:col-span-2 flex justify-center">
+                                                                <input 
+                                                                    type="number" 
+                                                                    value={topic.questoes} 
+                                                                    onChange={(e) => updateQuestoes(subject.id, topic.id, e.target.value)}
+                                                                    className="w-full max-w-[80px] text-center p-1.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                                                                    placeholder="0"
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {/* ABA: PLANEJAMENTO SEMANAL */}
+                    {activeTab === 'semanal' && (
+                        <div>
+                            <div className="mb-4">
+                                <h2 className="text-xl font-bold text-slate-800">Seu Cronograma Padrão</h2>
+                                <p className="text-sm text-slate-500">Defina sua rotina fixa de estudos para cada dia da semana.</p>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                {DAYS.map(day => (
+                                    <div key={day} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col min-h-[250px] transition hover:shadow-md">
+                                        <div className="font-bold text-lg text-indigo-700 mb-3 border-b border-slate-100 pb-2 flex justify-between items-center">
+                                            {day}
+                                        </div>
+                                        <textarea 
+                                            className="flex-1 w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none leading-relaxed"
+                                            placeholder={`Ex:\n- 2h Português\n- 1h Resolução de Questões`}
+                                            value={schedule[day] || ''}
+                                            onChange={(e) => setSchedule({...schedule, [day]: e.target.value})}
+                                        ></textarea>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* ABA: CALENDÁRIO */}
+                    {activeTab === 'calendario' && (() => {
+                        const year = currentDate.getFullYear();
+                        const month = currentDate.getMonth();
+                        const daysInMonth = new Date(year, month + 1, 0).getDate();
+                        const firstDay = new Date(year, month, 1).getDay(); // 0 é Domingo
+                        
+                        const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+                        const dayNames = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+                        const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
+                        const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
+
+                        return (
+                            <div className="flex flex-col lg:flex-row gap-6">
+                                {/* Grade do Calendário */}
+                                <div className="flex-1 bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-slate-100">
+                                    <div className="flex justify-between items-center mb-6">
+                                        <button onClick={prevMonth} className="p-2 hover:bg-slate-100 text-slate-600 rounded-full transition"><Icons.ChevronLeft /></button>
+                                        <h2 className="text-xl md:text-2xl font-black text-slate-800 tracking-tight">{monthNames[month]} {year}</h2>
+                                        <button onClick={nextMonth} className="p-2 hover:bg-slate-100 text-slate-600 rounded-full transition"><Icons.ChevronRight /></button>
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-7 gap-1 md:gap-2 mb-2">
+                                        {dayNames.map(day => (
+                                            <div key={day} className="text-center font-bold text-[10px] md:text-xs text-slate-400 uppercase tracking-wider">{day}</div>
+                                        ))}
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-7 gap-1 md:gap-2">
+                                        {Array.from({ length: firstDay }).map((_, i) => (
+                                            <div key={`empty-${i}`} className="p-2"></div>
+                                        ))}
+                                        {Array.from({ length: daysInMonth }).map((_, i) => {
+                                            const day = i + 1;
+                                            const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                                            const hasTask = schedule[dateKey] && schedule[dateKey].trim() !== '';
+                                            const isSelected = selectedDate === dateKey;
+                                            const isToday = new Date().toISOString().split('T')[0] === dateKey;
+                                            
+                                            return (
+                                                <button 
+                                                    key={day}
+                                                    onClick={() => setSelectedDate(dateKey)}
+                                                    className={`aspect-square p-1 flex flex-col items-center justify-start rounded-xl border-2 transition-all
+                                                        ${isSelected ? 'border-indigo-600 bg-indigo-50 shadow-sm' : 'border-transparent hover:border-indigo-200 hover:bg-slate-50'}
+                                                        ${isToday && !isSelected ? 'bg-amber-50 border-amber-200 text-amber-800' : 'text-slate-700'}
+                                                        ${hasTask && !isSelected && !isToday ? 'bg-indigo-50/50' : ''}
+                                                    `}
+                                                >
+                                                    <span className={`text-sm md:text-base font-bold mt-1 ${isSelected ? 'text-indigo-700' : ''}`}>{day}</span>
+                                                    {hasTask && <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1"></div>}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {/* Painel de Detalhes do Dia */}
+                                <div className="w-full lg:w-1/3 bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col min-h-[350px]">
+                                    {selectedDate ? (
+                                        <>
+                                            <div className="font-bold text-lg text-indigo-700 mb-4 border-b border-slate-100 pb-3 flex justify-between items-center">
+                                                <span>{selectedDate.split('-').reverse().join('/')}</span>
+                                                {schedule[selectedDate] && schedule[selectedDate].trim() !== '' && (
+                                                    <span className="text-[10px] uppercase tracking-wider font-bold bg-indigo-100 text-indigo-700 px-2 py-1 rounded-full">Tarefas</span>
+                                                )}
+                                            </div>
+                                            <textarea 
+                                                className="flex-1 w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none leading-relaxed"
+                                                placeholder="O que vai estudar nesta data específica? &#10;Ex: &#10;- Fazer o simulado 01"
+                                                value={schedule[selectedDate] || ''}
+                                                onChange={(e) => setSchedule({...schedule, [selectedDate]: e.target.value})}
+                                            ></textarea>
+                                        </>
+                                    ) : (
+                                        <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-center p-6">
+                                            <Icons.Calendar />
+                                            <p className="mt-3 text-sm font-medium">Selecione um dia no calendário para organizar os seus estudos.</p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })()}
+
+                    {/* WIDGET POMODORO FLUTUANTE */}
+                    <PomodoroTimer />
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
